@@ -117,13 +117,15 @@ input[type=range]{flex:1;accent-color:#7CF0C7;max-width:340px}
   html,body{background:#fff!important;overflow:visible!important;height:auto!important}
   .tb,.bb,.stage,.ov,.load{display:none!important}
   #printAll{display:block}
-  #printAll .page{zoom:1.3228;box-shadow:none!important;page-break-after:always;break-after:page;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  #printAll .page:last-child{page-break-after:auto;break-after:auto}
+  #printAll .sh{width:210mm;height:296mm;overflow:hidden;position:relative;page-break-after:always;break-after:page;page-break-inside:avoid;break-inside:avoid}
+  #printAll .sh:last-child{page-break-after:auto;break-after:auto}
+  #printAll .page{zoom:1.32;box-shadow:none!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .card{break-inside:avoid}
 }
 .load img{width:120px}
 img{-webkit-user-drag:none;user-drag:none}
 input,.panel,.modal{-webkit-user-select:text;user-select:text}.sp{width:36px;height:36px;border:4px solid rgba(255,255,255,.25);border-top-color:#7CF0C7;border-radius:50%;animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+.dsc{font-size:13px;line-height:1.6;color:#334;white-space:pre-line;margin:0 0 8px}.nos{font-size:13px;color:#889;margin:6px 0}
 </style>
 </head>
 <body>
@@ -321,7 +323,7 @@ function openProd(mk){
 async function printAll(){
   var L=$("load"); L.style.display="flex"; $("loadT").textContent="מכין "+PAGES.length+" עמודים להדפסה…";
   var box=$("printAll"); if(!box){ box=document.createElement("div"); box.id="printAll"; document.body.appendChild(box); }
-  box.innerHTML=PAGES.map(function(_,i){ return pageHtml(i); }).join("");
+  box.innerHTML=PAGES.map(function(_,i){ return '<div class="sh">'+pageHtml(i)+'</div>'; }).join("");
   box.querySelectorAll("img[loading]").forEach(function(im){ im.removeAttribute("loading"); });
   var imgs=[].slice.call(box.querySelectorAll("img"));
   await Promise.race([Promise.all(imgs.map(function(im){ return im.complete?0:new Promise(function(r){ im.onload=im.onerror=r; }); })),new Promise(function(r){ setTimeout(r,20000); })]);
@@ -330,23 +332,24 @@ async function printAll(){
 }
 window.addEventListener("afterprint",function(){ var b=$("printAll"); if(b) b.innerHTML=""; });
 /* מפרט טכני — נטען לפי דרישה מהשרת */
-var SPC={};
-function specHtml(list){
-  if(!list||!list.length) return "";
+var SPC={}, SPD={};
+function specHtml(list,desc){
+  if((!list||!list.length)&&desc) return '<h4>📋 על המוצר</h4><p class="dsc">'+esc(desc)+'</p>';
+  if(!list||!list.length) return '<p class="nos">אין מפרט טכני למוצר זה. שאלו אותנו בוואטסאפ 👇</p>';
   var h='<h4>📋 מפרט טכני</h4><table>', g=null;
   list.forEach(function(x){ if(x.g&&x.g!==g){ g=x.g; h+='<tr class="g"><td colspan="2">'+esc(g)+'</td></tr>'; } h+='<tr><th>'+esc(x.k)+'</th><td>'+esc(x.v)+'</td></tr>'; });
   return h+'</table>';
 }
 async function loadSpec(i){
   var box=$("spc"); if(!box) return;
-  if(SPC[i.key]!==undefined){ box.innerHTML=specHtml(SPC[i.key]); return; }
+  if(SPC[i.key]!==undefined){ box.innerHTML=specHtml(SPC[i.key],SPD[i.key]); return; }
   try{
     var id=new URLSearchParams(location.search).get("c");
     var r=await fetch(API+"?c="+encodeURIComponent(id)+"&i="+encodeURIComponent(i.key)); var d=await r.json();
     if(d&&d.items&&!d.specs) console.warn("catalog function is outdated — redeploy catalog/index.ts");
-    SPC[i.key]=d.specs||[];
+    SPC[i.key]=d.specs||[]; SPD[i.key]=d.desc||"";
   }catch(e){ SPC[i.key]=[]; }
-  var b2=$("spc"); if(b2&&$("ovP").classList.contains("open")) b2.innerHTML=specHtml(SPC[i.key]);
+  var b2=$("spc"); if(b2&&$("ovP").classList.contains("open")) b2.innerHTML=specHtml(SPC[i.key],SPD[i.key]);
 }
 /* אירועים */
 $("bNext").onclick=next; $("bPrev").onclick=prev;
