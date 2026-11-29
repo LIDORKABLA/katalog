@@ -13,7 +13,7 @@
 <style>
 :root{--pine:#075E54;--pine2:#0B7D71;--ink:#17231f;--ink2:#64716d;--line:#e2e6e3;--bg:#2a3431;--paper:#fffdf9;--mint:#eef7f5}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;background:var(--bg);font-family:Heebo,system-ui,sans-serif;color:var(--ink);-webkit-tap-highlight-color:transparent;overflow:hidden}
+html,body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;margin:0;height:100%;background:var(--bg);font-family:Heebo,system-ui,sans-serif;color:var(--ink);-webkit-tap-highlight-color:transparent;overflow:hidden}
 button{font-family:inherit}
 /* top bar */
 .tb{position:fixed;top:0;left:0;right:0;z-index:30;display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;background:linear-gradient(135deg,#0B7D71,#075E54);color:#fff;box-shadow:0 3px 12px rgba(0,0,0,.25)}
@@ -102,6 +102,12 @@ input[type=range]{flex:1;accent-color:#7CF0C7;max-width:340px}
 .modal{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,94vw);max-height:90vh;overflow:auto;background:#fff;border-radius:20px;padding:16px}
 .modal .mi{height:260px;display:flex;align-items:center;justify-content:center}.modal .mi img{max-height:100%;max-width:100%;object-fit:contain}
 .modal h3{margin:8px 0 6px;font-size:18px;line-height:1.35}.modal .rw{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}.modal .rw b{font-weight:800}
+.spc{margin-top:12px}.spc .spl{font-size:13px;color:var(--ink2);text-align:center;padding:8px}
+.spc h4{margin:4px 0 6px;font-size:15px;color:var(--pine)}
+.spc table{width:100%;border-collapse:collapse;font-size:13px}
+.spc th{text-align:right;font-weight:600;color:var(--ink2);padding:6px 8px 6px 4px;border-bottom:1px solid var(--line);width:42%;vertical-align:top}
+.spc td{padding:6px 4px;border-bottom:1px solid var(--line);font-weight:700}
+.spc tr.g td{background:var(--mint);color:var(--pine);font-weight:800;font-size:12.5px;padding:5px 8px;border-bottom:none}
 .modal .wa{display:block;text-align:center;margin-top:14px;background:#25D366;color:#fff;border-radius:14px;padding:13px;font-weight:900;text-decoration:none}
 .modal .cl{position:absolute;top:10px;left:10px}
 .load{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#fff;z-index:60;background:var(--bg)}
@@ -115,7 +121,9 @@ input[type=range]{flex:1;accent-color:#7CF0C7;max-width:340px}
   #printAll .page:last-child{page-break-after:auto;break-after:auto}
   .card{break-inside:avoid}
 }
-.load img{width:120px}.sp{width:36px;height:36px;border:4px solid rgba(255,255,255,.25);border-top-color:#7CF0C7;border-radius:50%;animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+.load img{width:120px}
+img{-webkit-user-drag:none;user-drag:none}
+input,.panel,.modal{-webkit-user-select:text;user-select:text}.sp{width:36px;height:36px;border:4px solid rgba(255,255,255,.25);border-top-color:#7CF0C7;border-radius:50%;animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
@@ -230,10 +238,20 @@ function fit(){
   var bk=$("book"); bk.style.transform="scale("+s+")"; bk.style.width=bw+"px"; bk.classList.toggle("two",two);
   if(two&&cur%2) cur--;
 }
-function slots(n){ return two?'<div class="slot R">'+pageHtml(n)+'</div><div class="slot L">'+pageHtml(n+1)+'</div><div class="spine"></div>':'<div class="slot R">'+pageHtml(n)+'</div>'; }
+/* עמודים נבנים פעם אחת ונשמרים — המעבר בין עמודים רק מזיז אותם, בלי לטעון תמונות מחדש */
+var PEL={};
+function pg(n){ if(n<0||n>=PAGES.length){ var e=document.createElement("div"); e.className="page"; return e; }
+  if(!PEL[n]){ var t=document.createElement("div"); t.innerHTML=pageHtml(n); var el=t.firstChild; el.querySelectorAll("img").forEach(function(im){ im.removeAttribute("loading"); im.draggable=false; }); PEL[n]=el; }
+  return PEL[n]; }
+function blank(){ var e=document.createElement("div"); e.className="page blank"; return e; }
+function preload(n){ var step=two?2:1; for(var i=n-step;i<=n+step*2+1;i++) if(i>=0&&i<PAGES.length) pg(i); }
+function mkSlot(cls,node){ var d=document.createElement("div"); d.className="slot "+cls; d.appendChild(node); return d; }
 function show(n){
   var step=two?2:1; n=Math.max(0,Math.min(n,PAGES.length-1)); if(two&&n%2) n--;
-  $("book").innerHTML=slots(n); cur=n;
+  var bk=$("book"); bk.textContent="";
+  bk.appendChild(mkSlot("R",pg(n)));
+  if(two){ bk.appendChild(mkSlot("L",pg(n+1))); var sp=document.createElement("div"); sp.className="spine"; bk.appendChild(sp); }
+  cur=n; setTimeout(function(){ preload(n); },60);
   $("pgl").textContent=(n+1)+(two&&n+1<PAGES.length?"–"+(n+2):"")+" / "+PAGES.length; $("rng").value=n+1;
   $("bPrev").disabled=n<=0; $("bNext").disabled=n+step>=PAGES.length;
   try{ if(location.hash!=="#print") history.replaceState(null,"","#p"+(n+1)); }catch(e){}
@@ -244,16 +262,19 @@ function startFlip(dir){
   if(busy||target<0||target>=PAGES.length) return null;
   busy=true; sound();
   var bk=$("book"), leaf=document.createElement("div"), front, back, from, to, originR;
+  function put(sel,node){ var sl=bk.querySelector(sel); sl.textContent=""; sl.appendChild(node); }
   if(two){
-    if(dir>0){ front=pageHtml(cur+1); back=pageHtml(cur+2); bk.querySelector(".slot.L").innerHTML=pageHtml(cur+3); leaf.style.left="0"; originR=true; from=0; to=180; }
-    else { front=pageHtml(cur); back=pageHtml(cur-1); bk.querySelector(".slot.R").innerHTML=pageHtml(cur-2); leaf.style.right="0"; originR=false; from=0; to=-180; }
+    if(dir>0){ front=pg(cur+1); back=pg(cur+2); put(".slot.L",pg(cur+3)); leaf.style.left="0"; originR=true; from=0; to=180; }
+    else { front=pg(cur); back=pg(cur-1); put(".slot.R",pg(cur-2)); leaf.style.right="0"; originR=false; from=0; to=-180; }
   } else {
     leaf.style.right="0"; originR=true;
-    if(dir>0){ front=pageHtml(cur); back='<div class="page blank"></div>'; bk.querySelector(".slot.R").innerHTML=pageHtml(cur+1); from=0; to=180; }
-    else { front=pageHtml(cur-1); back='<div class="page blank"></div>'; from=180; to=0; }
+    if(dir>0){ front=pg(cur); back=blank(); put(".slot.R",pg(cur+1)); from=0; to=180; }
+    else { front=pg(cur-1); back=blank(); from=180; to=0; }
   }
   leaf.className="leaf "+(originR?"oR":"oL"); leaf.style.transformOrigin=(originR?"right":"left")+" center";
-  leaf.innerHTML='<div class="face f">'+front+'<i class="sh"></i></div><div class="face b">'+back+'<i class="sh"></i></div>';
+  var ff=document.createElement("div"); ff.className="face f"; ff.appendChild(front); ff.insertAdjacentHTML("beforeend",'<i class="sh"></i>');
+  var fb=document.createElement("div"); fb.className="face b"; fb.appendChild(back); fb.insertAdjacentHTML("beforeend",'<i class="sh"></i>');
+  leaf.appendChild(ff); leaf.appendChild(fb);
   bk.appendChild(leaf);
   var cast=document.createElement("div"); cast.className="cast"; cast.style.cssText=leaf.style.cssText.replace(/transform-origin[^;]*;?/,"");
   if(two){ if(dir>0){ cast.style.left="600px"; cast.style.right="auto"; cast.style.background="linear-gradient(90deg,rgba(0,0,0,.35),rgba(0,0,0,0) 35%)"; } else { cast.style.left="0"; cast.style.right="auto"; cast.style.background="linear-gradient(270deg,rgba(0,0,0,.35),rgba(0,0,0,0) 35%)"; } }
@@ -268,7 +289,7 @@ function startFlip(dir){
 }
 function next(){ var f=startFlip(1); if(f) f.end(true); }
 function prev(){ var f=startFlip(-1); if(f) f.end(true); }
-function go(n,mk){ closeAll(); show(n); if(mk) setTimeout(function(){ var el=document.querySelector('.card[data-m="'+CSS.escape(mk)+'"]'); if(el) el.classList.add("hl"); },300); }
+function go(n,mk){ closeAll(); show(n); if(mk) setTimeout(function(){ var el=document.querySelector('.card[data-m="'+CSS.escape(mk)+'"]'); if(el){ el.classList.add("hl"); setTimeout(function(){ el.classList.remove("hl"); },3400); } },300); }
 function closeAll(){ ["ovS","ovI","ovP"].forEach(function(i){ $(i).classList.remove("open"); }); }
 /* חיפוש */
 function norm(s){ return String(s||"").toLowerCase().replace(/[\s\-_/.״"׳']/g,""); }
@@ -291,8 +312,10 @@ function openProd(mk){
   if(o.stock) rows.push(["מלאי",i.stock>0?"במלאי ("+i.stock+")":"אזל"]);
   var msg="שלום, אשמח לפרטים על: "+i.name+(i.mktt?" (מק״ט "+i.mktt+")":"");
   $("pm").innerHTML='<button class="x cl" data-close>✕</button><div class="mi">'+(i.img?'<img src="'+esc(i.img)+'" alt="">':'<span style="font-size:80px;opacity:.25">🛠️</span>')+'</div><h3>'+esc(i.name)+'</h3>'+rows.map(function(r){ return '<div class="rw"><span>'+r[0]+'</span><b>'+r[1]+'</b></div>'; }).join("")+
+    '<div class="spc" id="spc"><div class="spl">טוען מפרט טכני…</div></div>'+
     '<a class="wa" target="_blank" rel="noopener" href="https://wa.me/'+WA+'?text='+encodeURIComponent(msg)+'">שאל אותנו בוואטסאפ</a>';
   $("ovP").classList.add("open");
+  loadSpec(i);
 }
 /* הדפסה / PDF — כל העמודים, A4 */
 async function printAll(){
@@ -306,6 +329,25 @@ async function printAll(){
   setTimeout(function(){ window.print(); },200);
 }
 window.addEventListener("afterprint",function(){ var b=$("printAll"); if(b) b.innerHTML=""; });
+/* מפרט טכני — נטען לפי דרישה מהשרת */
+var SPC={};
+function specHtml(list){
+  if(!list||!list.length) return "";
+  var h='<h4>📋 מפרט טכני</h4><table>', g=null;
+  list.forEach(function(x){ if(x.g&&x.g!==g){ g=x.g; h+='<tr class="g"><td colspan="2">'+esc(g)+'</td></tr>'; } h+='<tr><th>'+esc(x.k)+'</th><td>'+esc(x.v)+'</td></tr>'; });
+  return h+'</table>';
+}
+async function loadSpec(i){
+  var box=$("spc"); if(!box) return;
+  if(SPC[i.key]!==undefined){ box.innerHTML=specHtml(SPC[i.key]); return; }
+  try{
+    var id=new URLSearchParams(location.search).get("c");
+    var r=await fetch(API+"?c="+encodeURIComponent(id)+"&i="+encodeURIComponent(i.key)); var d=await r.json();
+    if(d&&d.items&&!d.specs) console.warn("catalog function is outdated — redeploy catalog/index.ts");
+    SPC[i.key]=d.specs||[];
+  }catch(e){ SPC[i.key]=[]; }
+  var b2=$("spc"); if(b2&&$("ovP").classList.contains("open")) b2.innerHTML=specHtml(SPC[i.key]);
+}
 /* אירועים */
 $("bNext").onclick=next; $("bPrev").onclick=prev;
 $("rng").oninput=function(){ show(Number(this.value)-1); };
@@ -323,7 +365,7 @@ document.addEventListener("click",function(e){
 document.addEventListener("keydown",function(e){ if(document.querySelector(".ov.open")){ if(e.key==="Escape") closeAll(); return; } if(e.key==="ArrowLeft") next(); if(e.key==="ArrowRight") prev(); });
 /* גרירה: גוררים את הדף ימינה = העמוד הבא (ספר בעברית), שמאלה = הקודם. הדף עוקב אחרי האצבע */
 var drag=null;
-$("stage").addEventListener("pointerdown",function(e){ if(busy||e.button>0) return; drag={x:e.clientX,y:e.clientY,t:performance.now(),f:null,dir:0,id:e.pointerId}; });
+$("stage").addEventListener("pointerdown",function(e){ if(busy||e.button>0) return; if(e.pointerType==="mouse") e.preventDefault(); drag={x:e.clientX,y:e.clientY,t:performance.now(),f:null,dir:0,id:e.pointerId}; });
 $("stage").addEventListener("pointermove",function(e){
   if(!drag) return; var dx=e.clientX-drag.x, dy=e.clientY-drag.y;
   if(!drag.f){ if(Math.abs(dx)<12||Math.abs(dx)<Math.abs(dy)) { if(Math.abs(dy)>20) drag=null; return; }
@@ -336,10 +378,13 @@ function endDrag(e){ if(!drag) return; var d=drag; drag=null; if(!d.f) return;
   d.f.end(d.f.get()>0.35||v>0.6); }
 $("stage").addEventListener("pointerup",endDrag); $("stage").addEventListener("pointercancel",endDrag);
 $("stage").addEventListener("click",function(e){ if(busy) e.stopPropagation(); },true);
+document.addEventListener("selectstart",function(e){ if(!e.target.closest||!e.target.closest("input,.panel,.modal")) e.preventDefault(); });
+document.addEventListener("dragstart",function(e){ e.preventDefault(); });
 $("bSnd").onclick=function(){ SND=!SND; try{ localStorage.setItem("cat_snd",SND?"1":"0"); }catch(_){} sndIcon(); if(SND) sound(); };
 sndIcon();
 window.addEventListener("resize",function(){ if(!PAGES.length||busy) return; fit(); show(cur); });
-load().then(function(){ if(location.hash==="#print"){ printAll(); return; } var m=location.hash.match(/^#p(\d+)/); if(m) show(Number(m[1])-1); }).catch(function(e){ console.error(e); $("loadT").textContent="שגיאה בטעינת הקטלוג"; });
+var H0=location.hash;
+load().then(function(){ if(H0==="#print"){ printAll(); return; } var m=H0.match(/^#p(\d+)/); if(m) show(Number(m[1])-1); }).catch(function(e){ console.error(e); $("loadT").textContent="שגיאה בטעינת הקטלוג"; });
 })();
 </script>
 </body>
