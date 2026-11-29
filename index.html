@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="format-detection" content="telephone=no,email=no,address=no">
 <title>קטלוג עץ האורן</title>
 <meta name="theme-color" content="#075E54">
 <meta name="robots" content="noindex">
@@ -20,8 +21,8 @@ button{font-family:inherit}
 .tb img{height:34px}.tb .tt{flex:1;min-width:0;line-height:1.15}.tb .tt b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tb .tt small{font-size:11px;opacity:.8;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ib{width:40px;height:40px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.14);color:#fff;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center}
 /* stage */
-.stage{touch-action:pan-y;position:fixed;top:calc(56px + env(safe-area-inset-top));bottom:calc(58px + env(safe-area-inset-bottom));left:0;right:0;display:flex;align-items:center;justify-content:center;perspective:2200px;overflow:hidden}
-.book{position:relative;transform-origin:center center;transform-style:preserve-3d;height:848px}
+.stage{touch-action:pan-y pinch-zoom;position:fixed;top:calc(56px + env(safe-area-inset-top));bottom:calc(58px + env(safe-area-inset-bottom));left:0;right:0;display:flex;align-items:center;justify-content:center;perspective:2200px;overflow:hidden}
+.book{position:absolute;left:50%;top:50%;transform-origin:center center;transform-style:preserve-3d;height:848px}
 .slot{position:absolute;top:0;width:600px;height:848px}
 .slot.R{right:0}.slot.L{left:0}
 .page{width:600px;height:848px;background:var(--paper);position:relative;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.35)}
@@ -44,6 +45,8 @@ button{font-family:inherit}
 .nb{border:none;border-radius:12px;background:#fff;color:var(--pine);font-weight:900;font-size:15px;padding:10px 14px;cursor:pointer;white-space:nowrap;flex:none}.nb:disabled{opacity:.35}
 .pg{font-weight:700;font-size:14px;opacity:.9;cursor:pointer;background:none;border:none;color:#fff;white-space:nowrap;flex:none}
 @media (max-width:520px){input[type=range]{display:none}.nb{padding:10px 18px}}
+.tb,.bb,.ov .panel,.ov .modal{zoom:var(--u,1)}
+@media (max-height:500px) and (orientation:landscape){.tb{padding-top:calc(4px + env(safe-area-inset-top));padding-bottom:4px}.tb img{height:26px}.tb .tt small{display:none}.ib{width:34px;height:34px;font-size:15px}.bb{padding-top:4px;padding-bottom:calc(4px + env(safe-area-inset-bottom))}.nb{padding:6px 14px;font-size:14px}input[type=range]{display:block}}
 input[type=range]{flex:1;accent-color:#7CF0C7;max-width:340px}
 /* page content */
 .ph{display:flex;align-items:center;justify-content:space-between;gap:10px;height:62px;padding:0 26px;border-bottom:3px solid var(--pine)}
@@ -234,10 +237,15 @@ function sound(){
   }catch(e){}
 }
 function fit(){
+  var u=Math.max(1,Math.min(2.6,Math.min(innerWidth/1400,innerHeight/860))); document.documentElement.style.setProperty("--u",u.toFixed(3));
+  var tbr=document.querySelector(".tb").getBoundingClientRect(), bbr=document.querySelector(".bb").getBoundingClientRect();
+  $("stage").style.top=Math.round(tbr.bottom)+"px"; $("stage").style.bottom=Math.round(innerHeight-bbr.top)+"px";
   var st=$("stage"), W=st.clientWidth-16, H=st.clientHeight-16;
-  two=W>1050&&W/H>1.15;
-  var bw=two?1200:600, s=Math.min(W/bw,H/848);
-  var bk=$("book"); bk.style.transform="scale("+s+")"; bk.style.width=bw+"px"; bk.classList.toggle("two",two);
+  if(W<50||H<50) return setTimeout(function(){ fit(); show(cur); },60);
+  var s1=Math.min(W/600,H/848), s2=Math.min(W/1200,H/848);
+  two=W>=700&&s2>=s1*0.92;
+  var bw=two?1200:600, s=two?s2:s1;
+  var bk=$("book"); bk.style.transform="translate(-50%,-50%) scale("+s+")"; bk.style.width=bw+"px"; bk.classList.toggle("two",two);
   if(two&&cur%2) cur--;
 }
 /* עמודים נבנים פעם אחת ונשמרים — המעבר בין עמודים רק מזיז אותם, בלי לטעון תמונות מחדש */
@@ -368,7 +376,7 @@ document.addEventListener("click",function(e){
 document.addEventListener("keydown",function(e){ if(document.querySelector(".ov.open")){ if(e.key==="Escape") closeAll(); return; } if(e.key==="ArrowLeft") next(); if(e.key==="ArrowRight") prev(); });
 /* גרירה: גוררים את הדף ימינה = העמוד הבא (ספר בעברית), שמאלה = הקודם. הדף עוקב אחרי האצבע */
 var drag=null;
-$("stage").addEventListener("pointerdown",function(e){ if(busy||e.button>0) return; if(e.pointerType==="mouse") e.preventDefault(); drag={x:e.clientX,y:e.clientY,t:performance.now(),f:null,dir:0,id:e.pointerId}; });
+$("stage").addEventListener("pointerdown",function(e){ if(busy||e.button>0||!e.isPrimary||(window.visualViewport&&visualViewport.scale>1.05)) return; if(e.pointerType==="mouse") e.preventDefault(); drag={x:e.clientX,y:e.clientY,t:performance.now(),f:null,dir:0,id:e.pointerId}; });
 $("stage").addEventListener("pointermove",function(e){
   if(!drag) return; var dx=e.clientX-drag.x, dy=e.clientY-drag.y;
   if(!drag.f){ if(Math.abs(dx)<12||Math.abs(dx)<Math.abs(dy)) { if(Math.abs(dy)>20) drag=null; return; }
@@ -385,7 +393,8 @@ document.addEventListener("selectstart",function(e){ if(!e.target.closest||!e.ta
 document.addEventListener("dragstart",function(e){ e.preventDefault(); });
 $("bSnd").onclick=function(){ SND=!SND; try{ localStorage.setItem("cat_snd",SND?"1":"0"); }catch(_){} sndIcon(); if(SND) sound(); };
 sndIcon();
-window.addEventListener("resize",function(){ if(!PAGES.length||busy) return; fit(); show(cur); });
+var rT; function refit(){ clearTimeout(rT); rT=setTimeout(function(){ if(!PAGES.length||busy) return; fit(); show(cur); },80); }
+window.addEventListener("resize",refit); window.addEventListener("orientationchange",refit); if(window.visualViewport) visualViewport.addEventListener("resize",refit);
 var H0=location.hash;
 load().then(function(){ if(H0==="#print"){ printAll(); return; } var m=H0.match(/^#p(\d+)/); if(m) show(Number(m[1])-1); }).catch(function(e){ console.error(e); $("loadT").textContent="שגיאה בטעינת הקטלוג"; });
 })();
