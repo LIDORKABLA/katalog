@@ -21,7 +21,7 @@ button{font-family:inherit}
 .tb img{height:34px}.tb .tt{flex:1;min-width:0;line-height:1.15}.tb .tt b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tb .tt small{font-size:11px;opacity:.8;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ib{width:40px;height:40px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.14);color:#fff;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center}
 /* stage */
-.stage{touch-action:pan-y pinch-zoom;position:fixed;top:calc(56px + env(safe-area-inset-top));bottom:calc(58px + env(safe-area-inset-bottom));left:0;right:0;display:flex;align-items:center;justify-content:center;perspective:2200px;overflow:hidden}
+.stage{touch-action:pan-y pinch-zoom;position:fixed;top:calc(56px + env(safe-area-inset-top));bottom:calc(58px + env(safe-area-inset-bottom));left:0;right:0;display:flex;align-items:center;justify-content:center;perspective:4200px;overflow:hidden}
 .book{position:absolute;left:50%;top:50%;transform-origin:center center;transform-style:preserve-3d;height:848px}
 .slot{position:absolute;top:0;width:600px;height:848px}
 .slot.R{right:0}.slot.L{left:0}
@@ -39,13 +39,18 @@ button{font-family:inherit}
 .leaf.oR .face.b .sh{background:linear-gradient(90deg,rgba(0,0,0,.5),rgba(0,0,0,.06) 40%,rgba(255,255,255,.1) 85%,rgba(0,0,0,.2))}
 .leaf.oL .face.f .sh{background:linear-gradient(90deg,rgba(0,0,0,.55),rgba(0,0,0,.08) 45%,rgba(255,255,255,.12) 80%,rgba(0,0,0,.25))}
 .leaf.oL .face.b .sh{background:linear-gradient(270deg,rgba(0,0,0,.5),rgba(0,0,0,.06) 40%,rgba(255,255,255,.1) 85%,rgba(0,0,0,.2))}
+.seg{position:absolute;top:0;height:848px;transform-style:preserve-3d;-webkit-transform-style:preserve-3d}
+.seg>.face{position:absolute;top:0;bottom:0;left:-1px;right:-1px;backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden}
+.seg>.face>.page{position:absolute;top:0;box-shadow:none}
+.seg>.face.b{transform:rotateY(180deg)}
+.seg .sh{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none}
 .cast{position:absolute;top:0;width:600px;height:848px;pointer-events:none;z-index:5;opacity:0}
 /* bottom bar */
 .bb{position:fixed;bottom:0;left:0;right:0;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:rgba(20,28,26,.92);color:#fff}
 .nb{border:none;border-radius:12px;background:#fff;color:var(--pine);font-weight:900;font-size:15px;padding:10px 14px;cursor:pointer;white-space:nowrap;flex:none}.nb:disabled{opacity:.35}
 .pg{font-weight:700;font-size:14px;opacity:.9;cursor:pointer;background:none;border:none;color:#fff;white-space:nowrap;flex:none}
 @media (max-width:520px){input[type=range]{display:none}.nb{padding:10px 18px}}
-.tb,.bb,.ov .panel,.ov .modal{zoom:var(--u,1)}
+.tb>*,.bb>*,.ov .panel,.ov .modal{zoom:var(--u,1)}
 @media (max-height:500px) and (orientation:landscape){.tb{padding-top:calc(4px + env(safe-area-inset-top));padding-bottom:4px}.tb img{height:26px}.tb .tt small{display:none}.ib{width:34px;height:34px;font-size:15px}.bb{padding-top:4px;padding-bottom:calc(4px + env(safe-area-inset-bottom))}.nb{padding:6px 14px;font-size:14px}input[type=range]{display:block}}
 input[type=range]{flex:1;accent-color:#7CF0C7;max-width:340px}
 /* page content */
@@ -281,21 +286,40 @@ function startFlip(dir){
     if(dir>0){ front=pg(cur); back=blank(); put(".slot.R",pg(cur+1)); from=0; to=180; }
     else { front=pg(cur-1); back=blank(); from=180; to=0; }
   }
-  leaf.className="leaf "+(originR?"oR":"oL"); leaf.style.transformOrigin=(originR?"right":"left")+" center";
-  var ff=document.createElement("div"); ff.className="face f"; ff.appendChild(front); ff.insertAdjacentHTML("beforeend",'<i class="sh"></i>');
-  var fb=document.createElement("div"); fb.className="face b"; fb.appendChild(back); fb.insertAdjacentHTML("beforeend",'<i class="sh"></i>');
-  leaf.appendChild(ff); leaf.appendChild(fb);
+  leaf.className="leaf"; leaf.style.transformOrigin=(originR?"right":"left")+" center";
+  /* הדף בנוי מרצועות מחוברות, כדי שיתכופף כמו נייר אמיתי */
+  var N=6, w=600/N, segs=[], par=leaf;
+  for(var i=0;i<N;i++){
+    var sg=document.createElement("div"); sg.className="seg"; sg.style.width=w+"px";
+    if(i===0){ sg.style[originR?"right":"left"]="0"; } else { sg.style[originR?"right":"left"]="100%"; }
+    sg.style.transformOrigin=(originR?"right":"left")+" center";
+    var fOff=originR?-(600-(i+1)*w):-(i*w), bOff=originR?-(i*w):-(600-(i+1)*w);
+    var ff=document.createElement("div"); ff.className="face f"; var fc=front.cloneNode(true); fc.style.left=(fOff+1)+"px"; ff.appendChild(fc);
+    var fb=document.createElement("div"); fb.className="face b"; var bc=back.cloneNode(true); bc.style.left=(bOff+1)+"px"; fb.appendChild(bc);
+    var s1=document.createElement("i"); s1.className="sh"; ff.appendChild(s1);
+    var s2=document.createElement("i"); s2.className="sh"; fb.appendChild(s2);
+    sg.appendChild(ff); sg.appendChild(fb); par.appendChild(sg); segs.push({el:sg,fs:s1,bs:s2}); par=sg;
+  }
   bk.appendChild(leaf);
-  var cast=document.createElement("div"); cast.className="cast"; cast.style.cssText=leaf.style.cssText.replace(/transform-origin[^;]*;?/,"");
-  if(two){ if(dir>0){ cast.style.left="600px"; cast.style.right="auto"; cast.style.background="linear-gradient(90deg,rgba(0,0,0,.35),rgba(0,0,0,0) 35%)"; } else { cast.style.left="0"; cast.style.right="auto"; cast.style.background="linear-gradient(270deg,rgba(0,0,0,.35),rgba(0,0,0,0) 35%)"; } }
+  var cast=document.createElement("div"); cast.className="cast";
+  if(two){ if(dir>0){ cast.style.left="600px"; cast.style.background="linear-gradient(90deg,rgba(0,0,0,.35),rgba(0,0,0,0) 35%)"; } else { cast.style.left="0"; cast.style.background="linear-gradient(270deg,rgba(0,0,0,.35),rgba(0,0,0,0) 35%)"; } }
   else { cast.style.right="0"; cast.style.background="linear-gradient(270deg,rgba(0,0,0,.3),rgba(0,0,0,0) 40%)"; }
   bk.insertBefore(cast,leaf);
-  var fsh=leaf.querySelector(".face.f .sh"), bsh=leaf.querySelector(".face.b .sh"), p=0;
-  function set(v){ p=Math.max(0,Math.min(1,v)); var a=from+(to-from)*p, k=Math.abs(Math.sin(a*Math.PI/180));
-    leaf.style.transform="rotateY("+a+"deg)"; fsh.style.opacity=Math.min(1,Math.abs(a)/90)*0.9*(Math.abs(a)<=90?1:0)+0; bsh.style.opacity=(Math.abs(a)>90?(1-(Math.abs(a)-90)/90):0)*0.9; cast.style.opacity=k*0.9; }
+  var sgn=to>from?1:-1, p=0;
+  function set(v){ p=Math.max(0,Math.min(1,v));
+    var a=from+(to-from)*p, lift=Math.sin(p*Math.PI), bend=-sgn*lift*13;
+    leaf.style.transform="translateZ("+(lift*6).toFixed(1)+"px) rotateY("+a.toFixed(2)+"deg)";
+    var A=a;
+    for(var i=0;i<N;i++){ var s=segs[i];
+      if(i>0){ var bi=bend*i/(N-1); s.el.style.transform="rotateY("+bi.toFixed(2)+"deg)"; A+=bi; }
+      var ab=Math.abs(A)%360; if(ab>180) ab=360-ab;
+      s.fs.style.opacity=ab<90?(Math.sin(ab*Math.PI/180)*0.3).toFixed(3):0;
+      s.bs.style.opacity=ab>90?(Math.sin(ab*Math.PI/180)*0.3).toFixed(3):0; }
+    cast.style.opacity=(lift*0.9).toFixed(3); }
   set(0);
-  function anim(toP,ms,done){ var p0=p, t0=performance.now(); (function tick(now){ var x=Math.min(1,(now-t0)/ms), e=x<.5?2*x*x:1-Math.pow(-2*x+2,2)/2; set(p0+(toP-p0)*e); if(x<1) requestAnimationFrame(tick); else done(); })(t0); requestAnimationFrame(function(){}); }
-  return {set:set, get:function(){ return p; }, end:function(ok){ anim(ok?1:0, ok?Math.max(260,820*(1-p)):Math.max(200,600*p), function(){ busy=false; show(ok?target:cur); }); }};
+  function ease(x){ return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2; }
+  function anim(toP,ms,done){ var p0=p, t0=performance.now(); (function tick(now){ var x=Math.min(1,(now-t0)/ms); set(p0+(toP-p0)*ease(x)); if(x<1) requestAnimationFrame(tick); else done(); })(t0); }
+  return {set:set, get:function(){ return p; }, end:function(ok){ anim(ok?1:0, ok?Math.max(320,950*(1-p)):Math.max(240,650*p), function(){ busy=false; show(ok?target:cur); }); }};
 }
 function next(){ var f=startFlip(1); if(f) f.end(true); }
 function prev(){ var f=startFlip(-1); if(f) f.end(true); }
